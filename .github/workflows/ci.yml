@@ -40,6 +40,11 @@ jobs:
       # continues to work as cross releases in the past have broken things
       # in subtle ways.
       CROSS_VERSION: v0.2.5
+      # Speed up repeated CI builds by allowing Cargo to use incremental
+      # compilation artifacts when possible.
+      CARGO_INCREMENTAL: 1
+      # Keep build output deterministic-ish without slowing down too much.
+      CARGO_NET_RETRY: 3
       # Emit backtraces on panics.
       RUST_BACKTRACE: 1
     runs-on: ${{ matrix.os }}
@@ -112,6 +117,25 @@ jobs:
       uses: actions/checkout@v4
 
     - uses: jfrog-fastci/fastci@v0
+
+    - name: Cache cargo registry
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+        key: ${{ runner.os }}-cargo-registry-${{ matrix.rust }}-${{ hashFiles('Cargo.lock') }}
+        restore-keys: |
+          ${{ runner.os }}-cargo-registry-${{ matrix.rust }}-
+
+    - name: Cache cargo build artifacts
+      uses: actions/cache@v4
+      with:
+        path: |
+          ${{ env.TARGET_DIR }}
+        key: ${{ runner.os }}-cargo-target-${{ matrix.rust }}-${{ matrix.target }}-${{ hashFiles('Cargo.lock') }}
+        restore-keys: |
+          ${{ runner.os }}-cargo-target-${{ matrix.rust }}-${{ matrix.target }}-
 
     - name: Install packages (Ubuntu)
       if: matrix.os == 'ubuntu-latest'
